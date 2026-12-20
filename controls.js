@@ -1,7 +1,7 @@
 globalThis.MFC = (() => {
-  const defaults = Object.freeze({prevPage:14,nextPage:15,up:12,down:13,prevChapter:4,nextChapter:5,zoomOut:6,zoomIn:7,zoomReset:1,fullscreen:9,toggleUI:8});
+  const defaults = Object.freeze({prevPage:14,nextPage:15,up:12,down:13,prevChapter:4,nextChapter:5,zoomOut:6,zoomIn:7,zoomReset:1,fullscreen:9,toggleUI:8,toggleLayout:0});
   const names = ['B','A','Y','X','L','R','ZL','ZR','−','+','Stick stânga','Stick dreapta','D-pad sus','D-pad jos','D-pad stânga','D-pad dreapta','Home'];
-  const labels = {prevPage:'Pagina anterioară',nextPage:'Pagina următoare',up:'Derulează în sus',down:'Derulează în jos',prevChapter:'Capitolul anterior',nextChapter:'Capitolul următor',zoomOut:'Micșorează',zoomIn:'Mărește',zoomReset:'Resetează zoomul',fullscreen:'Ecran complet (F11)',toggleUI:'Arată/ascunde interfața (X)'};
+  const labels = {prevPage:'Pagina anterioară',nextPage:'Pagina următoare',up:'Derulează în sus',down:'Derulează în jos',prevChapter:'Capitolul anterior',nextChapter:'Capitolul următor',zoomOut:'Micșorează',zoomIn:'Mărește',zoomReset:'Resetează zoomul',fullscreen:'Ecran complet (F11)',toggleUI:'Arată/ascunde interfața (X)',toggleLayout:'O pagină / Două pagini'};
   const hold = new Set(['up','down','zoomIn','zoomOut']);
   const enabledReader = u => u.protocol === 'https:' && ['mangafire.to','www.mangafire.to'].includes(u.hostname) && (/^\/read(?:-manga)?\//i.test(u.pathname) || /^\/title\/[^/]+\/(chapter|volume)\/[^/]+\/?$/i.test(u.pathname));
   function bindings(input) {
@@ -77,5 +77,6 @@ globalThis.MFC = (() => {
       : [0,0];
   }
   const clamp=(n,[min,max])=>Math.min(max,Math.max(min,n));
-  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader,speed,stick,panBounds,clamp,panStep};
+  const alternateLayout = selected => selected?.trim().toLowerCase()==='single'?'Double':'Single';
+  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader,speed,stick,panBounds,clamp,panStep,alternateLayout};
 })();

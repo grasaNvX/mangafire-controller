@@ -64,7 +64,7 @@
     return doc.scrollingElement;
   }
   function keyboard(key) {
-    const code={ArrowRight:39,ArrowLeft:37,'[':219,']':221,'=':187,'-':189,Escape:27,x:88}[key];
+    const code={ArrowRight:39,ArrowLeft:37,'[':219,']':221,'=':187,'-':189,Escape:27,x:88,s:83}[key];
     for(const type of ['keydown','keyup']){
       const ev=new KeyboardEvent(type,{bubbles:true,cancelable:true,key,code:key,keyCode:code,which:code});
       (doc.activeElement || doc.body).dispatchEvent(ev);
@@ -146,7 +146,33 @@
     if(next.some((v,i)=>v.pos!==panState[i].pos))panTarget.style.translate=next[0].pos+'px '+next[1].pos+'px';
     panState=next;
   }
+  let changingLayout=false;
+  async function toggleLayout() {
+    if(changingLayout||!doc.querySelector('.reader-surface')||doc.querySelector('.reader-settings'))return;
+    changingLayout=true;
+    const url=location.href;
+    try {
+      keyboard('s');
+      for(let i=0;i<36;i++){
+        await new Promise(resolve=>win.requestAnimationFrame(resolve));
+        if(location.href!==url||!doc.hasFocus()||!enabled)return;
+        const settings=doc.querySelector('.modal-presence:not(.modal-presence--closing) .reader-settings');
+        const row=settings?.querySelector('[role=group][aria-label="Reading mode"]');
+        if(!row)continue;
+        const current=row.querySelector('button[aria-pressed=true]');
+        if(!current)continue;
+        const goal=MFC.alternateLayout(current.textContent);
+        const button=Array.from(row.querySelectorAll('button')).find(b=>b.textContent.trim()===goal);
+        if(!button||!canClick(button))return;
+        clearPan();button.click();
+        await new Promise(resolve=>win.requestAnimationFrame(resolve));
+        if (location.href===url && settings.isConnected) settings.querySelector('button[aria-label="Close"]')?.click();
+        return;
+      }
+    }finally{changingLayout=false;}
+  }
   function action(k,now) {
+    if(k==='toggleLayout'){toggleLayout().catch(()=>{});return;}
     if(k==='fullscreen'){chrome.runtime.sendMessage({action:k}).catch(()=>{});return;}
     if(k==='toggleUI'){keyboard('x');return;}
     if(k==='prevPage'||k==='nextPage'){clearPan();return page(k==='nextPage'?1:-1);}

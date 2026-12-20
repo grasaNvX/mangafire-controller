@@ -46,3 +46,17 @@ test('panning starts gently, stays within bounds and stops immediately on releas
  const inverted=C.panStep(state,[1,0],280,1/60,bounds,true);
  assert.equal(inverted[0].pos,-first[0].pos);
 });
+test('B toggles single and double once per press, and can be remapped',()=>{
+ const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);
+ assert.equal(m.toggleLayout,0);assert.equal(C.names[0],'B');
+ assert.deepEqual(p.poll(pad(0),m,1),['toggleLayout']);
+ assert.deepEqual(p.poll(pad(0),m,600),[]);
+ assert.equal(C.rebind(m,'toggleLayout',3).toggleLayout,3);
+ assert.equal(C.alternateLayout('Single'),'Double');
+ assert.equal(C.alternateLayout('Double'),'Single');
+ assert.equal(C.alternateLayout('Long strip'),'Single');
+});
+test('existing B binding survives the upgrade',()=>{
+ const m={...C.defaults,up:0};delete m.toggleLayout;
+ assert.equal(C.bindings(m).up,0);assert.equal(C.bindings(m).toggleLayout,-1);
+});
