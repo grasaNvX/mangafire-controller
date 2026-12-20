@@ -2,13 +2,16 @@
   const {bindings,defaults,gamepad,repeater,enabledReader} = MFC;
   const win=window, doc=document, pulse=repeater();
   let map={...defaults}, enabled=true, padId=null, lastChapter=-Infinity, panSpeed=MFC.speed(), prevTick=0;
-  let panTarget=null, px=0, py=0, lastPanCheck=0, oldTranslate='';
-  chrome.storage.local.get(['bindings','enabled','panSpeed']).then(x=>{map=bindings(x.bindings);enabled=x.enabled!==false;panSpeed=MFC.speed(x.panSpeed);});
+  const still=()=>[{pos:0,velocity:0},{pos:0,velocity:0}];
+  let panTarget=null, panState=still(), panLimit=null, lastPanCheck=-Infinity, panInvert=false, center=[0,0], neutral=false, holdPanUntil=0;
+  let oldTranslate='',oldTransition='',oldTransitionPriority='';
+  chrome.storage.local.get(['bindings','enabled','panSpeed','panInvert']).then(x=>{map=bindings(x.bindings);enabled=x.enabled!==false;panSpeed=MFC.speed(x.panSpeed);panInvert=x.panInvert===true;});
   chrome.storage.onChanged.addListener((change,area)=>{
     if(area!=='local')return;
     if(change.bindings) map=bindings(change.bindings.newValue);
     if(change.enabled) enabled=change.enabled.newValue!==false;
     if(change.panSpeed) panSpeed=MFC.speed(change.panSpeed.newValue);
+    if(change.panInvert)panInvert=change.panInvert.newValue===true;
     pulse.clear();
   });
   const reader = () => doc.querySelector('.reader-surface, #reader, #manga-reader, [data-reader], .manga-reader, .chapter-reader, main') || doc.body;
@@ -94,28 +97,54 @@
     if(adjacent && chapterLink(adjacent.href)) location.assign(adjacent.href);
   }
   const motion = dir => scroller(getPages()[0]||reader()).scrollBy({top:dir*Math.round(Math.max(100,Math.min(innerHeight*.28,260))),behavior:'auto'});
+  function resetVelocity(){panState.forEach(x=>x.velocity=0);}
   function clearPan() {
-    if(panTarget)panTarget.style.translate=oldTranslate;
-    panTarget=null;px=py=0;oldTranslate='';
+    if(panTarget){
+      panTarget.style.translate=oldTranslate;
+      if(oldTransition)panTarget.style.setProperty('transition-property',oldTransition,oldTransitionPriority);
+      else panTarget.style.removeProperty('transition-property');
+    }
+    panTarget=null;panState=still();panLimit=null;
   }
   function pan(pad,delta,now) {
-    const [dx,dy]=MFC.stick(pad?.axes);
-    if(!dx&&!dy&&(!panTarget||now-lastPanCheck<100))return;
-    lastPanCheck=now;
-    const active=doc.querySelector('.reader--paged .swiper-slide-active');
-    const target=active?.querySelector('.swiper-zoom-container');
-    const view=target?.querySelector('.swiper-zoom-target');
-    if(target!==panTarget)clearPan();
-    if(!view||!active||!target)return;
-    const transform=getComputedStyle(view).transform;
-    const scale=transform==='none'?1:new DOMMatrixReadOnly(transform).a;
-    if(scale<=1.015){clearPan();return;}
-    if(!dx&&!dy) return;
-    if(!panTarget){panTarget=target;oldTranslate=target.style.translate;}
-    const r=view.getBoundingClientRect(), c=active.getBoundingClientRect();
-    const nx=MFC.clamp(px-dx*panSpeed*delta,MFC.panBounds(r.left-px,r.right-px,Math.max(0,c.left),Math.min(innerWidth,c.right)));
-    const ny=MFC.clamp(py-dy*panSpeed*delta,MFC.panBounds(r.top-py,r.bottom-py,Math.max(0,c.top),Math.min(innerHeight,c.bottom)));
-    if(nx!==px||ny!==py){px=nx;py=ny;target.style.translate=px+'px '+py+'px';}
+    const axes=pad.axes;
+    if(axes.length<4||now<holdPanUntil){resetVelocity();return;}
+    if(!neutral){
+      const x=Number(axes[2]),y=Number(axes[3]);
+      if(!Number.isFinite(x)||!Number.isFinite(y)||Math.hypot(x,y)>.24)return;
+      center=[x,y];neutral=true;
+    }
+    const input=MFC.stick(axes,center),moving=input.some(v=>v!==0);
+    if(!moving)resetVelocity();
+    if(!panTarget&&!moving)return;
+    if(!panLimit||now-lastPanCheck>120){
+      lastPanCheck=now;
+      const active=doc.querySelector('.reader--paged .swiper-slide-active');
+      const view=active?.querySelector('.swiper-zoom-target');
+      if(view!==panTarget)clearPan();
+      if(!view||!active)return;
+      const transform=getComputedStyle(view).transform;
+      const scale=transform==='none'?1:new DOMMatrixReadOnly(transform).a;
+      if(scale<=1.015){clearPan();return;}
+      if(!moving&&!panTarget)return;
+      if(!panTarget){
+        panTarget=view; oldTranslate=view.style.translate;
+        oldTransition=view.style.getPropertyValue('transition-property');
+        oldTransitionPriority=view.style.getPropertyPriority('transition-property');
+        // Keep the site's zoom animation, without animating our independent translation.
+        view.style.setProperty('transition-property','transform','important');
+      }
+      const r=view.getBoundingClientRect(), c=active.getBoundingClientRect();
+      const p=panState.map(v=>v.pos);
+      panLimit=[
+        MFC.panBounds(r.left-p[0],r.right-p[0],Math.max(0,c.left),Math.min(innerWidth,c.right)),
+        MFC.panBounds(r.top-p[1],r.bottom-p[1],Math.max(0,c.top),Math.min(innerHeight,c.bottom))
+      ];
+    }
+    if(!panTarget||!panLimit)return;
+    const next=MFC.panStep(panState,input,panSpeed,delta,panLimit,panInvert);
+    if(next.some((v,i)=>v.pos!==panState[i].pos))panTarget.style.translate=next[0].pos+'px '+next[1].pos+'px';
+    panState=next;
   }
   function action(k,now) {
     if(k==='fullscreen'){chrome.runtime.sendMessage({action:k}).catch(()=>{});return;}
@@ -126,17 +155,17 @@
       if(now-lastChapter<900) return;
       lastChapter=now;clearPan();return chapter(k==='nextChapter'?1:-1);
     }
-    if(doc.querySelector('.reader-surface')) { if(k==='zoomReset')clearPan();keyboard({zoomIn:'=',zoomOut:'-',zoomReset:'Escape'}[k]); return; }
+    if(doc.querySelector('.reader-surface')) { holdPanUntil=now+350;panLimit=null;if(k==='zoomReset')clearPan();keyboard({zoomIn:'=',zoomOut:'-',zoomReset:'Escape'}[k]); return; }
     chrome.runtime.sendMessage({action:k}).catch(()=>{});
   }
   function tick(now) {
     const delta=prevTick?Math.min(.04,(now-prevTick)/1000):0;prevTick=now;
     const typing=doc.activeElement?.closest?.('input,textarea,select,[contenteditable=true]');
     if(!enabled || !enabledReader(new URL(location.href)) || doc.hidden || !doc.hasFocus() || typing || doc.querySelector('.reader-modal:not(.reader-modal--pinned), [role=dialog][aria-modal=true]')) {
-      pulse.clear();padId=null;if(!enabled||!enabledReader(new URL(location.href)))clearPan();
+      pulse.clear();padId=null;neutral=false;resetVelocity();if(!enabled||!enabledReader(new URL(location.href)))clearPan();
     } else {
       const p=gamepad(), id=p ? p.id+':'+p.index : null;
-      if(id!==padId){padId=id;pulse.clear();}
+      if(id!==padId){padId=id;pulse.clear();neutral=false;resetVelocity();}
       if(p){for(const k of pulse.poll(p,map,now)) action(k,now);pan(p,delta,now);}
     }
     win.requestAnimationFrame(tick);

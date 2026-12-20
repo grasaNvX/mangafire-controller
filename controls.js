@@ -53,13 +53,23 @@ globalThis.MFC = (() => {
       }
     };
   }
-  const speed = n => Number.isFinite(n) ? Math.min(1400,Math.max(120,n)) : 540;
-  function stick(axes) {
-    const x=Number(axes?.[2])||0, y=Number(axes?.[3])||0;
-    const r=Math.hypot(x,y), dead=.20;
+  const speed = n => Number.isFinite(n) ? Math.min(1000,Math.max(60,n)) : 280;
+  function stick(axes, center=[0,0]) {
+    const x=Math.max(-1,Math.min(1,(Number(axes?.[2])||0)-center[0]));
+    const y=Math.max(-1,Math.min(1,(Number(axes?.[3])||0)-center[1]));
+    const component=(a,b)=>Math.abs(a)<.09 && Math.abs(b)>.36 ? 0 : a;
+    const sx=component(x,y),sy=component(y,x),r=Math.hypot(sx,sy),dead=.25;
     if(r<=dead||!Number.isFinite(r))return [0,0];
-    const m=Math.pow((Math.min(1,r)-dead)/(1-dead),1.25);
-    return [x/r*m,y/r*m];
+    const m=Math.pow((Math.min(1,r)-dead)/(1-dead),1.85);
+    return [sx/r*m,sy/r*m];
+  }
+  function panStep(state,input,rate,dt,bounds,inverted=false) {
+    const alpha=1-Math.exp(-dt*20), direction=inverted?1:-1;
+    return input.map((v,i)=>{
+      const velocity=v===0?0:state[i].velocity+(v*rate*direction-state[i].velocity)*alpha;
+      const pos=clamp(state[i].pos+velocity*dt,bounds[i]);
+      return {pos,velocity:pos===bounds[i][0]||pos===bounds[i][1]?0:velocity};
+    });
   }
   function panBounds(start,end,clipStart,clipEnd) {
     return end-start > clipEnd-clipStart+1
@@ -67,5 +77,5 @@ globalThis.MFC = (() => {
       : [0,0];
   }
   const clamp=(n,[min,max])=>Math.min(max,Math.max(min,n));
-  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader,speed,stick,panBounds,clamp};
+  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader,speed,stick,panBounds,clamp,panStep};
 })();

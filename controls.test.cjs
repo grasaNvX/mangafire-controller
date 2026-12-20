@@ -23,10 +23,26 @@ test('stick deadzone, diagonal normalization, and capped speed',()=>{
  assert.deepEqual(C.stick([0,0,.1,.1]),[0,0]);
  assert.deepEqual(C.stick([0,0,1,0]),[1,0]);
  assert.ok(Math.abs(Math.hypot(...C.stick([0,0,1,1]))-1)<1e-8);
- assert.equal(C.speed(5000),1400);assert.equal(C.speed(),540);
+ assert.equal(C.speed(5000),1000);assert.equal(C.speed(),280);
 });
 test('pan bounds cover the screen without exposing blank margins',()=>{
  const bounds=C.panBounds(-200,1400,0,1200);
  assert.deepEqual(bounds,[-200,200]);assert.equal(C.clamp(-280,bounds),-200);
  assert.deepEqual(C.panBounds(120,700,0,1200),[0,0]);
+});
+test('stick can ignore neutral drift and slight diagonal wobble',()=>{
+ assert.deepEqual(C.stick([0,0,.17,-.1],[.17,-.1]),[0,0]);
+ assert.equal(C.stick([0,0,1,.04])[1],0);
+ assert.ok(C.stick([0,0,.45,0])[0]<.15);
+});
+test('panning starts gently, stays within bounds and stops immediately on release',()=>{
+ const state=[{pos:0,velocity:0},{pos:0,velocity:0}],bounds=[[-10,10],[-5,5]];
+ const first=C.panStep(state,[1,0],280,1/60,bounds);
+ assert.ok(first[0].pos<0&&first[0].pos>-2);assert.equal(first[1].pos,0);
+ let cur=first;for(let i=0;i<60;i++)cur=C.panStep(cur,[1,0],280,1/60,bounds);
+ assert.equal(cur[0].pos,-10);
+ const stop=C.panStep(first,[0,0],280,1/60,bounds);
+ assert.equal(stop[0].pos,first[0].pos);assert.equal(stop[0].velocity,0);
+ const inverted=C.panStep(state,[1,0],280,1/60,bounds,true);
+ assert.equal(inverted[0].pos,-first[0].pos);
 });

@@ -1,6 +1,6 @@
 (async () => {
   const by = id => document.getElementById(id);
-  const state = await chrome.storage.local.get(['bindings','enabled','panSpeed']);
+  const state = await chrome.storage.local.get(['bindings','enabled','panSpeed','panInvert']);
   let map = MFC.bindings(state.bindings), waiting = null, ready = false, previous = [];
   const status = text => by('status').textContent = text;
   const show = () => {
@@ -26,6 +26,8 @@
   const showSpeed=()=>{by('panSpeedValue').value=by('panSpeed').value+' px/s';};
   showSpeed();by('panSpeed').oninput=showSpeed;
   by('panSpeed').onchange=()=>chrome.storage.local.set({panSpeed:MFC.speed(Number(by('panSpeed').value))}).catch(()=>status('Viteza nu s-a putut salva.'));
+  by('panInvert').checked=state.panInvert===true;
+  by('panInvert').onchange=()=>chrome.storage.local.set({panInvert:by('panInvert').checked}).catch(()=>status('Direcția nu s-a putut salva.'));
   by('enabled').checked=state.enabled!==false;
   by('enabled').onchange=()=>chrome.storage.local.set({enabled:by('enabled').checked}).catch(()=>status('Setarea nu s-a putut salva.'));
   by('reset').onclick=async () => {waiting=null;map={...MFC.defaults};show();try{await chrome.storage.local.set({bindings:map});status('Comenzi implicite restabilite.');}catch{status('Comenzile nu s-au putut salva.');}};
