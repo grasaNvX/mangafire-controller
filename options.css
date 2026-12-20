@@ -1,0 +1,1 @@
+:root{color-scheme:light dark;font:16px/1.45 system-ui}main{max-width:660px;margin:48px auto;padding:0 20px}.row{display:grid;grid-template-columns:1fr minmax(100px,160px) auto;gap:12px;align-items:center;margin:10px 0}button,select{font:inherit;padding:5px 8px}#rows{margin:18px 0}#status{min-height:1.5em}

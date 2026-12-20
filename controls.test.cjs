@@ -1,0 +1,11 @@
+const test=require('node:test'), assert=require('node:assert/strict');
+require('./controls.js');
+const C=globalThis.MFC;
+const pad=(...a)=>({buttons:Array.from({length:32},(_,i)=>({pressed:a.includes(i),value:a.includes(i)?1:0}))});
+test('Nintendo switches A/B, X/Y versus the physical Xbox positions',()=>{assert.equal(C.defaults.zoomReset,1);assert.equal(C.names[1],'A');});
+test('remapping swaps the previous action and round trips',()=>{const m=C.rebind(C.defaults,'zoomReset',4);assert.equal(m.zoomReset,4);assert.equal(m.prevChapter,1);assert.deepEqual(C.bindings(m),m);});
+test('invalid or duplicate bindings fall back safely',()=>assert.deepEqual(C.bindings({...C.defaults,up:13}),C.defaults));
+test('page and chapter only fire once per hold',()=>{const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);assert.deepEqual(p.poll(pad(4,15),m,1),['nextPage','prevChapter']);assert.deepEqual(p.poll(pad(4,15),m,2000),[]);p.poll(pad(),m,2001);assert.deepEqual(p.poll(pad(4),m,2002),['prevChapter']);});
+test('scroll repeats with first delay and cancels on release',()=>{const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);assert.deepEqual(p.poll(pad(12),m,1),['up']);assert.deepEqual(p.poll(pad(12),m,420),[]);assert.deepEqual(p.poll(pad(12),m,421),['up']);assert.deepEqual(p.poll(pad(),m,600),[]);});
+test('held input is ignored on focus or tab change',()=>{const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);p.clear();assert.deepEqual(p.poll(pad(5),m,999),[]);p.poll(pad(),m,1000);assert.deepEqual(p.poll(pad(5),m,1001),['nextChapter']);});
+test('only HTTPS MangaFire reader routes are accepted',()=>{for(const u of ['https://mangafire.to/read/s/en/chapter-1','https://www.mangafire.to/read-manga/s','https://mangafire.to/title/dkw-one-piece/chapter/1','https://mangafire.to/title/dkw-one-piece/volume/5'])assert.equal(C.enabledReader(new URL(u)),true);for(const u of ['http://mangafire.to/read/a','https://mangafire.to/title/s','https://mangafire.to.example.com/read/s'])assert.equal(C.enabledReader(new URL(u)),false);});
