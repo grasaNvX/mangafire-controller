@@ -19,6 +19,11 @@ Extensie locală pentru browsere Chromium pe Windows (Chrome, Edge, Brave). Folo
 | L/R | Capitolul anterior/următor |
 | ZL/ZR | Micșorează/mărește zoomul cititorului |
 | A | Resetează zoomul la valoarea implicită |
+| + | Intră/iese din ecran complet, ca F11 |
+| − | Ascunde/arată interfața MangaFire, ca X |
+| Stick drept | Deplasează pagina mărită în modul cu pagini |
+
+Reglează viteza stickului din sliderul din opțiuni. Dacă ai folosit deja + sau − pentru altceva, comanda existentă rămâne așa cum ai setat-o; configurează noua comandă din opțiuni. Pentru actualizare, înlocuiește fișierele în același folder și dă **Reload** din pagina de extensii, apoi reîncarcă tabul MangaFire.
 
 Pentru remapare, apasă iconița extensiei sau intră în **Detalii → Opțiuni extensie**. Poți alege butonul din listă sau îl poți detecta prin apăsare. La o suprapunere, comenzile fac schimb. Derularea și zoomul se repetă doar după 420 ms. Schimbarea capitolului nu se repetă cât ții butonul apăsat.
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "MangaFire Controller",
   "description": "Control the MangaFire reader with a gamepad: pages, chapters, scrolling and zoom.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "permissions": ["storage"],
   "background": {"service_worker": "zoom.js"},
   "action": {"default_title": "Setări MangaFire Controller"},

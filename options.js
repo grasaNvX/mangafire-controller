@@ -1,6 +1,6 @@
 (async () => {
   const by = id => document.getElementById(id);
-  const state = await chrome.storage.local.get(['bindings','enabled']);
+  const state = await chrome.storage.local.get(['bindings','enabled','panSpeed']);
   let map = MFC.bindings(state.bindings), waiting = null, ready = false, previous = [];
   const status = text => by('status').textContent = text;
   const show = () => {
@@ -8,6 +8,7 @@
       const row = document.createElement('div'), tag = document.createElement('label');
       const select = document.createElement('select'), button = document.createElement('button');
       row.className='row';tag.textContent=label;select.id='bind-'+key;tag.htmlFor=select.id;
+      select.add(new Option('Dezactivat',-1,map[key]===-1,map[key]===-1));
       for(let i=0;i<32;i++)select.add(new Option(MFC.names[i] || 'Buton '+i,i,i===map[key],i===map[key]));
       select.onchange=() => save(key, Number(select.value));
       button.textContent = waiting===key ? 'Anulează' : 'Detectează';
@@ -21,6 +22,10 @@
     try { await chrome.storage.local.set({bindings:map}); status('Comenzi salvate.'); }
     catch { status('Comenzile nu s-au putut salva.'); }
   }
+  by('panSpeed').value=MFC.speed(state.panSpeed);
+  const showSpeed=()=>{by('panSpeedValue').value=by('panSpeed').value+' px/s';};
+  showSpeed();by('panSpeed').oninput=showSpeed;
+  by('panSpeed').onchange=()=>chrome.storage.local.set({panSpeed:MFC.speed(Number(by('panSpeed').value))}).catch(()=>status('Viteza nu s-a putut salva.'));
   by('enabled').checked=state.enabled!==false;
   by('enabled').onchange=()=>chrome.storage.local.set({enabled:by('enabled').checked}).catch(()=>status('Setarea nu s-a putut salva.'));
   by('reset').onclick=async () => {waiting=null;map={...MFC.defaults};show();try{await chrome.storage.local.set({bindings:map});status('Comenzi implicite restabilite.');}catch{status('Comenzile nu s-au putut salva.');}};

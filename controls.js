@@ -1,24 +1,27 @@
 globalThis.MFC = (() => {
-  const defaults = Object.freeze({prevPage:14,nextPage:15,up:12,down:13,prevChapter:4,nextChapter:5,zoomOut:6,zoomIn:7,zoomReset:1});
+  const defaults = Object.freeze({prevPage:14,nextPage:15,up:12,down:13,prevChapter:4,nextChapter:5,zoomOut:6,zoomIn:7,zoomReset:1,fullscreen:9,toggleUI:8});
   const names = ['B','A','Y','X','L','R','ZL','ZR','−','+','Stick stânga','Stick dreapta','D-pad sus','D-pad jos','D-pad stânga','D-pad dreapta','Home'];
-  const labels = {prevPage:'Pagina anterioară',nextPage:'Pagina următoare',up:'Derulează în sus',down:'Derulează în jos',prevChapter:'Capitolul anterior',nextChapter:'Capitolul următor',zoomOut:'Micșorează',zoomIn:'Mărește',zoomReset:'Resetează zoomul'};
+  const labels = {prevPage:'Pagina anterioară',nextPage:'Pagina următoare',up:'Derulează în sus',down:'Derulează în jos',prevChapter:'Capitolul anterior',nextChapter:'Capitolul următor',zoomOut:'Micșorează',zoomIn:'Mărește',zoomReset:'Resetează zoomul',fullscreen:'Ecran complet (F11)',toggleUI:'Arată/ascunde interfața (X)'};
   const hold = new Set(['up','down','zoomIn','zoomOut']);
   const enabledReader = u => u.protocol === 'https:' && ['mangafire.to','www.mangafire.to'].includes(u.hostname) && (/^\/read(?:-manga)?\//i.test(u.pathname) || /^\/title\/[^/]+\/(chapter|volume)\/[^/]+\/?$/i.test(u.pathname));
   function bindings(input) {
-    const out = {...defaults}, used = new Set();
-    if (input && typeof input === 'object') {
-      for (const k of Object.keys(defaults)) {
-        const n = input[k];
-        if (!Number.isInteger(n) || n < 0 || n >= 32 || used.has(n)) return {...defaults};
-        out[k] = n; used.add(n);
-      }
+    if (!input || typeof input !== 'object') return {...defaults};
+    const out = {}, used = new Set();
+    for (const k of Object.keys(defaults)) {
+      if (!Object.hasOwn(input,k)) continue;
+      const n = input[k];
+      if (!Number.isInteger(n) || n < -1 || n >= 32 || (n >= 0 && used.has(n))) return {...defaults};
+      out[k] = n; if(n >= 0) used.add(n);
+    }
+    for (const [k,d] of Object.entries(defaults)) {
+      if (!Object.hasOwn(out,k)) {out[k]=used.has(d)?-1:d;if(out[k]>=0)used.add(out[k]);}
     }
     return out;
   }
   function rebind(input, action, b) {
     const result = bindings(input);
-    if (!Object.hasOwn(defaults, action) || !Number.isInteger(b) || b < 0 || b >= 32) return result;
-    const duplicate = Object.keys(result).find(k => result[k] === b);
+    if (!Object.hasOwn(defaults, action) || !Number.isInteger(b) || b < -1 || b >= 32) return result;
+    const duplicate = b >= 0 && Object.keys(result).find(k => result[k] === b);
     if (duplicate) result[duplicate] = result[action];
     result[action] = b;
     return result;
@@ -50,5 +53,19 @@ globalThis.MFC = (() => {
       }
     };
   }
-  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader};
+  const speed = n => Number.isFinite(n) ? Math.min(1400,Math.max(120,n)) : 540;
+  function stick(axes) {
+    const x=Number(axes?.[2])||0, y=Number(axes?.[3])||0;
+    const r=Math.hypot(x,y), dead=.20;
+    if(r<=dead||!Number.isFinite(r))return [0,0];
+    const m=Math.pow((Math.min(1,r)-dead)/(1-dead),1.25);
+    return [x/r*m,y/r*m];
+  }
+  function panBounds(start,end,clipStart,clipEnd) {
+    return end-start > clipEnd-clipStart+1
+      ? [clipEnd-end,clipStart-start]
+      : [0,0];
+  }
+  const clamp=(n,[min,max])=>Math.min(max,Math.max(min,n));
+  return {defaults,names,labels,bindings,rebind,pressed,gamepad,repeater,enabledReader,speed,stick,panBounds,clamp};
 })();

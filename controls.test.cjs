@@ -9,3 +9,24 @@ test('page and chapter only fire once per hold',()=>{const p=C.repeater(),m=C.de
 test('scroll repeats with first delay and cancels on release',()=>{const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);assert.deepEqual(p.poll(pad(12),m,1),['up']);assert.deepEqual(p.poll(pad(12),m,420),[]);assert.deepEqual(p.poll(pad(12),m,421),['up']);assert.deepEqual(p.poll(pad(),m,600),[]);});
 test('held input is ignored on focus or tab change',()=>{const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);p.clear();assert.deepEqual(p.poll(pad(5),m,999),[]);p.poll(pad(),m,1000);assert.deepEqual(p.poll(pad(5),m,1001),['nextChapter']);});
 test('only HTTPS MangaFire reader routes are accepted',()=>{for(const u of ['https://mangafire.to/read/s/en/chapter-1','https://www.mangafire.to/read-manga/s','https://mangafire.to/title/dkw-one-piece/chapter/1','https://mangafire.to/title/dkw-one-piece/volume/5'])assert.equal(C.enabledReader(new URL(u)),true);for(const u of ['http://mangafire.to/read/a','https://mangafire.to/title/s','https://mangafire.to.example.com/read/s'])assert.equal(C.enabledReader(new URL(u)),false);});
+test('upgrade gives existing maps new actions without resetting old remaps',()=>{
+ const old={...C.defaults};delete old.fullscreen;delete old.toggleUI;old.prevPage=9;
+ const upgraded=C.bindings(old);
+ assert.equal(upgraded.prevPage,9);assert.equal(upgraded.fullscreen,-1);assert.equal(upgraded.toggleUI,8);
+});
+test('plus and minus are single-press commands',()=>{
+ const p=C.repeater(),m=C.defaults;p.poll(pad(),m,0);
+ assert.deepEqual(p.poll(pad(9,8),m,1),['fullscreen','toggleUI']);
+ assert.deepEqual(p.poll(pad(9,8),m,3000),[]);
+});
+test('stick deadzone, diagonal normalization, and capped speed',()=>{
+ assert.deepEqual(C.stick([0,0,.1,.1]),[0,0]);
+ assert.deepEqual(C.stick([0,0,1,0]),[1,0]);
+ assert.ok(Math.abs(Math.hypot(...C.stick([0,0,1,1]))-1)<1e-8);
+ assert.equal(C.speed(5000),1400);assert.equal(C.speed(),540);
+});
+test('pan bounds cover the screen without exposing blank margins',()=>{
+ const bounds=C.panBounds(-200,1400,0,1200);
+ assert.deepEqual(bounds,[-200,200]);assert.equal(C.clamp(-280,bounds),-200);
+ assert.deepEqual(C.panBounds(120,700,0,1200),[0,0]);
+});

@@ -1,12 +1,14 @@
 (() => {
   const {bindings,defaults,gamepad,repeater,enabledReader} = MFC;
   const win=window, doc=document, pulse=repeater();
-  let map={...defaults}, enabled=true, padId=null, lastChapter=-Infinity;
-  chrome.storage.local.get(['bindings','enabled']).then(x=>{map=bindings(x.bindings);enabled=x.enabled!==false;});
+  let map={...defaults}, enabled=true, padId=null, lastChapter=-Infinity, panSpeed=MFC.speed(), prevTick=0;
+  let panTarget=null, px=0, py=0, lastPanCheck=0, oldTranslate='';
+  chrome.storage.local.get(['bindings','enabled','panSpeed']).then(x=>{map=bindings(x.bindings);enabled=x.enabled!==false;panSpeed=MFC.speed(x.panSpeed);});
   chrome.storage.onChanged.addListener((change,area)=>{
     if(area!=='local')return;
     if(change.bindings) map=bindings(change.bindings.newValue);
     if(change.enabled) enabled=change.enabled.newValue!==false;
+    if(change.panSpeed) panSpeed=MFC.speed(change.panSpeed.newValue);
     pulse.clear();
   });
   const reader = () => doc.querySelector('.reader-surface, #reader, #manga-reader, [data-reader], .manga-reader, .chapter-reader, main') || doc.body;
@@ -59,7 +61,7 @@
     return doc.scrollingElement;
   }
   function keyboard(key) {
-    const code={ArrowRight:39,ArrowLeft:37,'[':219,']':221,'=':187,'-':189,Escape:27}[key];
+    const code={ArrowRight:39,ArrowLeft:37,'[':219,']':221,'=':187,'-':189,Escape:27,x:88}[key];
     for(const type of ['keydown','keyup']){
       const ev=new KeyboardEvent(type,{bubbles:true,cancelable:true,key,code:key,keyCode:code,which:code});
       (doc.activeElement || doc.body).dispatchEvent(ev);
@@ -92,24 +94,50 @@
     if(adjacent && chapterLink(adjacent.href)) location.assign(adjacent.href);
   }
   const motion = dir => scroller(getPages()[0]||reader()).scrollBy({top:dir*Math.round(Math.max(100,Math.min(innerHeight*.28,260))),behavior:'auto'});
+  function clearPan() {
+    if(panTarget)panTarget.style.translate=oldTranslate;
+    panTarget=null;px=py=0;oldTranslate='';
+  }
+  function pan(pad,delta,now) {
+    const [dx,dy]=MFC.stick(pad?.axes);
+    if(!dx&&!dy&&(!panTarget||now-lastPanCheck<100))return;
+    lastPanCheck=now;
+    const active=doc.querySelector('.reader--paged .swiper-slide-active');
+    const target=active?.querySelector('.swiper-zoom-container');
+    const view=target?.querySelector('.swiper-zoom-target');
+    if(target!==panTarget)clearPan();
+    if(!view||!active||!target)return;
+    const transform=getComputedStyle(view).transform;
+    const scale=transform==='none'?1:new DOMMatrixReadOnly(transform).a;
+    if(scale<=1.015){clearPan();return;}
+    if(!dx&&!dy) return;
+    if(!panTarget){panTarget=target;oldTranslate=target.style.translate;}
+    const r=view.getBoundingClientRect(), c=active.getBoundingClientRect();
+    const nx=MFC.clamp(px-dx*panSpeed*delta,MFC.panBounds(r.left-px,r.right-px,Math.max(0,c.left),Math.min(innerWidth,c.right)));
+    const ny=MFC.clamp(py-dy*panSpeed*delta,MFC.panBounds(r.top-py,r.bottom-py,Math.max(0,c.top),Math.min(innerHeight,c.bottom)));
+    if(nx!==px||ny!==py){px=nx;py=ny;target.style.translate=px+'px '+py+'px';}
+  }
   function action(k,now) {
-    if(k==='prevPage'||k==='nextPage') return page(k==='nextPage'?1:-1);
+    if(k==='fullscreen'){chrome.runtime.sendMessage({action:k}).catch(()=>{});return;}
+    if(k==='toggleUI'){keyboard('x');return;}
+    if(k==='prevPage'||k==='nextPage'){clearPan();return page(k==='nextPage'?1:-1);}
     if(k==='up'||k==='down') return motion(k==='down'?1:-1);
     if(k==='prevChapter'||k==='nextChapter'){
       if(now-lastChapter<900) return;
-      lastChapter=now;return chapter(k==='nextChapter'?1:-1);
+      lastChapter=now;clearPan();return chapter(k==='nextChapter'?1:-1);
     }
-    if(doc.querySelector('.reader-surface')) { keyboard({zoomIn:'=',zoomOut:'-',zoomReset:'Escape'}[k]); return; }
+    if(doc.querySelector('.reader-surface')) { if(k==='zoomReset')clearPan();keyboard({zoomIn:'=',zoomOut:'-',zoomReset:'Escape'}[k]); return; }
     chrome.runtime.sendMessage({action:k}).catch(()=>{});
   }
   function tick(now) {
+    const delta=prevTick?Math.min(.04,(now-prevTick)/1000):0;prevTick=now;
     const typing=doc.activeElement?.closest?.('input,textarea,select,[contenteditable=true]');
     if(!enabled || !enabledReader(new URL(location.href)) || doc.hidden || !doc.hasFocus() || typing || doc.querySelector('.reader-modal:not(.reader-modal--pinned), [role=dialog][aria-modal=true]')) {
-      pulse.clear();padId=null;
+      pulse.clear();padId=null;if(!enabled||!enabledReader(new URL(location.href)))clearPan();
     } else {
       const p=gamepad(), id=p ? p.id+':'+p.index : null;
       if(id!==padId){padId=id;pulse.clear();}
-      if(p)for(const k of pulse.poll(p,map,now)) action(k,now);
+      if(p){for(const k of pulse.poll(p,map,now)) action(k,now);pan(p,delta,now);}
     }
     win.requestAnimationFrame(tick);
   }

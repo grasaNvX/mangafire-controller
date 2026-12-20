@@ -2,5 +2,5 @@
 <title>MangaFire Controller</title><link rel="stylesheet" href="options.css">
 <main><h1>MangaFire Controller</h1><p>Alege o comandă, apoi apasă butonul dorit pe controller sau selectează-l din listă. Dacă butonul e deja folosit, comenzile fac schimb.</p>
 <label><input id="enabled" type="checkbox" checked> Activează comenzile pe MangaFire</label>
-<p id="device"></p><div id="rows"></div><button id="reset">Restabilește comenzile implicite</button><p id="status" role="status" aria-live="polite"></p>
+<p class="pan-setting"><label for="panSpeed">Viteza stickului drept</label> <input id="panSpeed" type="range" min="120" max="1400" step="10" value="540"> <output id="panSpeedValue" for="panSpeed"></output></p><p id="device"></p><div id="rows"></div><button id="reset">Restabilește comenzile implicite</button><p id="status" role="status" aria-live="polite"></p>
 <script src="controls.js"></script><script src="options.js"></script></main></html>
